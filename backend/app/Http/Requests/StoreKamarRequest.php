@@ -39,4 +39,21 @@ class StoreKamarRequest extends FormRequest
             'status.in' => 'Status kamar harus Tersedia, Terisi, atau Perbaikan.',
         ];
     }
+
+    /**
+     * Catat log terstruktur saat validasi penambahan kamar gagal.
+     */
+    protected function failedValidation(\Illuminate\Contracts\Validation\Validator $validator): void
+    {
+        \Illuminate\Support\Facades\Log::warning('Validasi data kamar kos gagal', [
+            'alasan' => 'Atribut input kamar kos tidak memenuhi aturan validasi sistem',
+            'pelaku' => auth()->user()?->email ?? (auth()->id() ? 'User ID: '.auth()->id() : 'tamu'),
+            'aksi' => 'kamar_validation_check',
+            'field_gagal' => array_keys($validator->failed()),
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+
+        parent::failedValidation($validator);
+    }
 }

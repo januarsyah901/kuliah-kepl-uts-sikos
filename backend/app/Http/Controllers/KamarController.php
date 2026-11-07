@@ -6,6 +6,7 @@ use App\Http\Requests\StoreKamarRequest;
 use App\Http\Requests\UpdateKamarRequest;
 use App\Models\Kamar;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 class KamarController extends Controller
 {
@@ -28,6 +29,17 @@ class KamarController extends Controller
     public function store(StoreKamarRequest $request): JsonResponse
     {
         $kamar = Kamar::create($request->validated());
+
+        Log::info('Penambahan unit kamar baru berhasil diproses', [
+            'alasan' => 'Penambahan unit kamar kos baru ke dalam sistem inventaris',
+            'pelaku' => auth()->user()?->email ?? (auth()->id() ? 'User ID: '.auth()->id() : 'pengelola_kos'),
+            'aksi' => 'kamar_store',
+            'nomor_kamar' => $kamar->nomor_kamar,
+            'tipe' => $kamar->tipe,
+            'harga_sewa' => $kamar->harga_sewa,
+            'status' => $kamar->status,
+            'ip_address' => $request->ip(),
+        ]);
 
         return response()->json([
             'message' => 'Kamar kos berhasil ditambahkan.',

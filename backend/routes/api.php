@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\KamarController;
 use Illuminate\Support\Facades\Route;
 
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 | Public Routes
 |--------------------------------------------------------------------------
 */
+Route::get('/health', HealthController::class)->name('api.health');
 Route::post('/login', [AuthController::class, 'login'])->name('login');
 
 /*
