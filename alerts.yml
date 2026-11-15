@@ -1,0 +1,12 @@
+groups:
+  - name: sikos_service_monitoring
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Layanan {{ $labels.job }} tidak dapat dihubungi (DOWN)"
+          description: "Target {{ $labels.instance }} dari job {{ $labels.job }} terdeteksi down atau gagal merespons scraping metrik selama lebih dari 15 detik."
+          action: "Segera lakukan investigasi container dengan perintah 'docker compose ps' dan periksa log via 'docker compose logs {{ $labels.job }} --tail=100' untuk mendeteksi crash, kehabisan memori, atau kegagalan koneksi jaringan."

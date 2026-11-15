@@ -48,6 +48,8 @@ services:
       DB_DATABASE: ${DB_DATABASE:-sikos}
       DB_USERNAME: ${DB_USERNAME:-sikos_user}
       DB_PASSWORD: ${DB_PASSWORD:-sikos_password}
+    volumes:
+      - ./backend/Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
       - "8000:8000"
     networks:
@@ -85,9 +87,117 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Service 4: Prometheus Server (Metrics Scraper & Storage)
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: sikos-prometheus
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - sikos-prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - sikos-network
+    depends_on:
+      - backend
+      - cadvisor
+      - node-exporter
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Service 5: Grafana Analytics & Dashboard
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: sikos-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - sikos-grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./dashboard.json:/var/lib/grafana/dashboards/dashboard.json:ro
+    ports:
+      - "3000:3000"
+    networks:
+      - sikos-network
+    depends_on:
+      - prometheus
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Service 6: cAdvisor Container Metrics Collector
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: sikos-cadvisor
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - "8085:8080"
+    networks:
+      - sikos-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Service 7: Node Exporter Host System Metrics Collector
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: sikos-node-exporter
+    restart: unless-stopped
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    ports:
+      - "9100:9100"
+    networks:
+      - sikos-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   sikos-db-data:
     name: sikos-db-data
+  sikos-prometheus-data:
+    name: sikos-prometheus-data
+  sikos-grafana-data:
+    name: sikos-grafana-data
 
 networks:
   sikos-network:

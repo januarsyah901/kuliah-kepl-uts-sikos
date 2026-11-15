@@ -1,11 +1,19 @@
 {
     frankenphp
     order php_server before file_server
+    servers {
+        metrics
+    }
 }
 
 :8000 {
     root * /app/public
     encode zstd gzip
+
+    handle /metrics {
+        metrics
+    }
+
     php_server
     file_server
 }
