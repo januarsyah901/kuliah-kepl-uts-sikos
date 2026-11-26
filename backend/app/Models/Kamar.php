@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Kamar extends Model
 {
@@ -22,5 +23,10 @@ class Kamar extends Model
         return [
             'harga_sewa' => 'integer',
         ];
+    }
+
+    public function maintenances(): HasMany
+    {
+        return $this->hasMany(KamarMaintenance::class);
     }
 }
