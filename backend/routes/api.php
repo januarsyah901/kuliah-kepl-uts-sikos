@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\KamarController;
+use App\Http\Controllers\KamarMaintenanceController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,4 +25,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Resource CRUD Kamar Kos
     Route::apiResource('kamars', KamarController::class);
+
+    // Tiket Perawatan Kamar
+    Route::get('/kamars/{kamar}/maintenances', [KamarMaintenanceController::class, 'index']);
+    Route::post('/kamars/{kamar}/maintenances', [KamarMaintenanceController::class, 'store']);
+    Route::patch('/maintenances/{maintenance}/resolve', [KamarMaintenanceController::class, 'resolve']);
 });
