@@ -1,0 +1,180 @@
+openapi: 3.0.3
+info:
+  title: SiKos Maintenance Ticket API
+  version: 1.0.0
+  description: Kontrak API untuk fitur manajemen tiket perawatan kamar kos.
+servers:
+  - url: http://localhost:8000/api
+    description: Local Backend Server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  schemas:
+    KamarMaintenance:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        kamar_id:
+          type: integer
+          example: 2
+        kode_tiket:
+          type: string
+          example: MT-101
+        judul:
+          type: string
+          example: AC tidak dingin
+        deskripsi:
+          type: string
+          nullable: true
+          example: Kebocoran freon di unit indoor
+        prioritas:
+          type: string
+          enum: [Rendah, Sedang, Tinggi]
+          example: Tinggi
+        status:
+          type: string
+          enum: [Terbuka, Diproses, Selesai]
+          example: Terbuka
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CreateMaintenanceRequest:
+      type: object
+      required:
+        - kode_tiket
+        - judul
+        - prioritas
+      properties:
+        kode_tiket:
+          type: string
+          maxLength: 50
+          example: MT-101
+        judul:
+          type: string
+          maxLength: 150
+          example: AC tidak dingin
+        deskripsi:
+          type: string
+          nullable: true
+          example: Kebocoran freon di unit indoor
+        prioritas:
+          type: string
+          enum: [Rendah, Sedang, Tinggi]
+          example: Tinggi
+    ValidationError:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Kamar sudah mencapai batas maksimal 2 tiket perawatan aktif.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+security:
+  - bearerAuth: []
+
+paths:
+  /kamars/{kamar}/maintenances:
+    get:
+      summary: Daftar tiket perawatan untuk satu kamar
+      parameters:
+        - name: kamar
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar tiket perawatan berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/KamarMaintenance'
+        '401':
+          description: Unauthenticated (token tidak valid atau tidak ada)
+        '404':
+          description: Kamar tidak ditemukan
+    post:
+      summary: Buat tiket perawatan baru untuk satu kamar
+      parameters:
+        - name: kamar
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMaintenanceRequest'
+      responses:
+        '201':
+          description: Tiket perawatan berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/KamarMaintenance'
+        '401':
+          description: Unauthenticated
+        '404':
+          description: Kamar tidak ditemukan
+        '422':
+          description: Validasi gagal atau kamar sudah memiliki 2 tiket aktif
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+
+  /maintenances/{maintenance}/resolve:
+    patch:
+      summary: Tandai tiket perawatan selesai
+      parameters:
+        - name: maintenance
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Tiket perawatan berhasil diselesaikan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/KamarMaintenance'
+        '401':
+          description: Unauthenticated
+        '404':
+          description: Tiket perawatan tidak ditemukan
+        '422':
+          description: Tiket sudah berstatus Selesai
