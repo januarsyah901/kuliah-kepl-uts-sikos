@@ -33,6 +33,80 @@ const isDeleteModalOpen = ref(false);
 const kamarToDelete = ref(null);
 const isDeleting = ref(false);
 
+// Modal Tiket Perawatan State
+const isMaintenanceModalOpen = ref(false);
+const selectedKamar = ref(null);
+const maintenances = ref([]);
+const isMaintenanceLoading = ref(false);
+const isMaintenanceSubmitting = ref(false);
+const maintenanceError = ref('');
+const maintenanceForm = ref({
+  kode_tiket: '',
+  judul: '',
+  deskripsi: '',
+  prioritas: 'Sedang',
+});
+
+const openMaintenanceModal = async (kamar) => {
+  selectedKamar.value = kamar;
+  maintenanceError.value = '';
+  maintenanceForm.value = {
+    kode_tiket: `MT-${Math.floor(100 + Math.random() * 900)}`,
+    judul: '',
+    deskripsi: '',
+    prioritas: 'Sedang',
+  };
+  isMaintenanceModalOpen.value = true;
+  await fetchMaintenances(kamar.id);
+};
+
+const fetchMaintenances = async (kamarId) => {
+  isMaintenanceLoading.value = true;
+  try {
+    const response = await api.get(`/kamars/${kamarId}/maintenances`);
+    maintenances.value = response.data.data;
+  } catch (error) {
+    maintenanceError.value = 'Gagal memuat daftar tiket perawatan.';
+  } finally {
+    isMaintenanceLoading.value = false;
+  }
+};
+
+const handleCreateMaintenance = async () => {
+  isMaintenanceSubmitting.value = true;
+  maintenanceError.value = '';
+  try {
+    await api.post(`/kamars/${selectedKamar.value.id}/maintenances`, maintenanceForm.value);
+    maintenanceForm.value = {
+      kode_tiket: `MT-${Math.floor(100 + Math.random() * 900)}`,
+      judul: '',
+      deskripsi: '',
+      prioritas: 'Sedang',
+    };
+    await fetchMaintenances(selectedKamar.value.id);
+    await fetchKamars();
+    showAlert(`Tiket perawatan untuk kamar ${selectedKamar.value.nomor_kamar} berhasil dibuat.`);
+  } catch (error) {
+    maintenanceError.value =
+      error.response?.data?.message || 'Gagal membuat tiket perawatan.';
+  } finally {
+    isMaintenanceSubmitting.value = false;
+  }
+};
+
+const handleResolveMaintenance = async (ticket) => {
+  maintenanceError.value = '';
+  try {
+    await api.patch(`/maintenances/${ticket.id}/resolve`);
+    await fetchMaintenances(selectedKamar.value.id);
+    await fetchKamars();
+    showAlert(`Tiket ${ticket.kode_tiket} ditandai selesai.`);
+  } catch (error) {
+    maintenanceError.value =
+      error.response?.data?.message || 'Gagal menyelesaikan tiket perawatan.';
+  }
+};
+
 // Format Rupiah
 const formatRupiah = (number) => {
   return new Intl.NumberFormat('id-ID', {
@@ -273,6 +347,9 @@ onMounted(() => {
               </td>
               <td class="text-muted">{{ kamar.fasilitas || 'Tidak ada catatan fasilitas.' }}</td>
               <td class="text-right action-cells">
+                <button @click="openMaintenanceModal(kamar)" class="btn-action maintenance">
+                  Perawatan
+                </button>
                 <button @click="openEditModal(kamar)" class="btn-action edit">
                   Ubah
                 </button>
@@ -400,6 +477,88 @@ onMounted(() => {
               <span v-if="isDeleting">Menghapus...</span>
               <span v-else>Hapus Unit</span>
             </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Tiket Perawatan -->
+    <div v-if="isMaintenanceModalOpen" class="modal-backdrop">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Tiket Perawatan Kamar {{ selectedKamar?.nomor_kamar }}</h3>
+          <button @click="isMaintenanceModalOpen = false" class="btn-close">&times;</button>
+        </div>
+
+        <div class="modal-body">
+          <div v-if="maintenanceError" class="alert-banner error" style="margin-bottom: 1rem;">
+            {{ maintenanceError }}
+          </div>
+
+          <form @submit.prevent="handleCreateMaintenance" class="maintenance-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="m-kode">Kode Tiket</label>
+                <input id="m-kode" v-model="maintenanceForm.kode_tiket" type="text" required />
+              </div>
+              <div class="form-group">
+                <label for="m-prioritas">Prioritas</label>
+                <select id="m-prioritas" v-model="maintenanceForm.prioritas">
+                  <option value="Rendah">Rendah</option>
+                  <option value="Sedang">Sedang</option>
+                  <option value="Tinggi">Tinggi</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="m-judul">Judul Kerusakan</label>
+              <input
+                id="m-judul"
+                v-model="maintenanceForm.judul"
+                type="text"
+                placeholder="Contoh: AC tidak dingin"
+                required
+              />
+            </div>
+            <div class="form-group">
+              <label for="m-deskripsi">Deskripsi (Opsional)</label>
+              <input
+                id="m-deskripsi"
+                v-model="maintenanceForm.deskripsi"
+                type="text"
+                placeholder="Detail kerusakan atau catatan teknisi"
+              />
+            </div>
+            <div class="modal-footer" style="margin-top: 0.75rem; margin-bottom: 1rem;">
+              <button type="submit" class="btn-primary" :disabled="isMaintenanceSubmitting">
+                {{ isMaintenanceSubmitting ? 'Menyimpan...' : '+ Buat Tiket Perawatan' }}
+              </button>
+            </div>
+          </form>
+
+          <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 1rem 0;" />
+
+          <div v-if="isMaintenanceLoading" class="loading-state">Memuat tiket...</div>
+          <div v-else-if="maintenances.length === 0" class="empty-state">
+            Belum ada tiket perawatan untuk kamar ini.
+          </div>
+          <div v-else class="ticket-list">
+            <div v-for="t in maintenances" :key="t.id" class="ticket-item">
+              <div>
+                <strong>{{ t.kode_tiket }}</strong> — {{ t.judul }}
+                <div class="text-muted" style="font-size: 0.8rem;">
+                  Prioritas: {{ t.prioritas }} | Status: <strong>{{ t.status }}</strong>
+                </div>
+              </div>
+              <button
+                v-if="t.status !== 'Selesai'"
+                type="button"
+                @click="handleResolveMaintenance(t)"
+                class="btn-action edit"
+              >
+                Selesaikan
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -806,5 +965,28 @@ onMounted(() => {
   font-weight: 600;
   font-size: 0.875rem;
   cursor: pointer;
+}
+.btn-action.maintenance {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.ticket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.ticket-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
 }
 </style>
