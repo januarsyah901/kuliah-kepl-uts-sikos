@@ -12,10 +12,11 @@
 3. **Permukaan Jaringan Compose (`compose.yaml`)**:
    - Enam port diekspos ke `0.0.0.0` host (`8000`, `8080`, `9090`, `3000`, `8085`, `9100`), padahal komunikasi backend dan scraping metrik berjalan secara internal di `sikos-network`.
    - Terdapat duplikasi berkas `compose.yaml` dan `docker-compose.yml`.
-4. **Pemindaian Trivy Awal**:
+4. **Pemindaian Trivy Awal & Kerentanan Runtime PHP**:
    - `backend/composer.lock`: `laravel/framework` `v13.37.0` terdampak `CVE-2026-142610` dan `CVE-2026-142612` (`HIGH`).
    - `frontend/package-lock.json`: `follow-redirects` `1.16.1` terdampak `CVE-2026-116689` (`HIGH`).
    - `backend/Dockerfile` dan `frontend/Dockerfile`: masing-masing gagal pada `AVD-DS-0002` (`HIGH`, belum ada `USER` non-root).
+   - **Celah Runtime PHP (`CVE-2026-109618` / PHP2Shell, `CRITICAL`)**: Citra awal FrankenPHP `1.4.4-php8.4-*` membawa `PHP 8.4.5`, yang rentan terhadap `CVE-2026-109618` (korupsi memori saat *out-of-memory* / RCE pada core PHP, termasuk SAPI FrankenPHP). Celah ini tidak terdeteksi Trivy secara otomatis karena `libphp` pada FrankenPHP dikompilasi dari sumber.
 
 ## 2. Perbaikan yang Dilakukan
 1. **Rotasi Rahasia & Penguatan `.gitignore` / `.env.example`**:
@@ -23,7 +24,7 @@
    - Menghapus nilai kata sandi dari `.env.example` dan menghapus fallback kata sandi pada `compose.yaml` dengan sintaks wajib (`:?`), serta menonaktifkan akses anonim Grafana (`GF_AUTH_ANONYMOUS_ENABLED=false`).
    - Memperluas `.gitignore` root dan `frontend/.gitignore` agar menutup `.env.*`, `*.sqlite*`, kunci/sertifikat, dan `backend/bruno/`.
 2. **Hardening `Dockerfile` & `.dockerignore`**:
-   - `backend/Dockerfile`: Diubah menjadi multi-stage dengan `dunglas/frankenphp:1.14.1-php8.4-alpine` dan `composer:2.8.5` (tanpa Composer di runtime), pembaruan paket OS (`apk upgrade --no-cache`), kepemilikan berkas via `COPY --chown=www-data:www-data`, dan dijalankan dengan `USER www-data` (`uid=82`).
+   - `backend/Dockerfile`: Diubah menjadi multi-stage dengan `dunglas/frankenphp:1.14.1-php8.4-alpine` (membawa **PHP 8.4.28**, sudah menambal `CVE-2026-109618` yang diperbaiki pada PHP `>= 8.4.27`) dan `composer:2.8.5` (tanpa Composer di runtime), pembaruan paket OS (`apk upgrade --no-cache`), kepemilikan berkas via `COPY --chown=www-data:www-data`, dan dijalankan dengan `USER www-data` (`uid=82`).
    - `frontend/Dockerfile` & `frontend/nginx.conf`: Mengunci tag `node:22.23.5-alpine3.25` dan `nginx:1.31.10-alpine`, `apk upgrade --no-cache`, `COPY --chown=nginx:nginx`, port unprivileged `8080`, dan `USER nginx` (`uid=101`).
    - `.dockerignore` backend dan frontend diperketat untuk mengecualikan `.git`, `.env*`, `node_modules/`, `tests/`, `phpunit.xml`, dan berkas lokal lainnya.
 3. **Pembaruan Dependensi & Otomasi Trivy**:
