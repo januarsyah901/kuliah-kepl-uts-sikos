@@ -1,8 +1,8 @@
 #!/bin/sh
 set -e
 
-# Generate APP_KEY jika belum terdefinisi
-if [ -z "$APP_KEY" ]; then
+# Generate APP_KEY hanya jika kosong dan file .env tersedia di container
+if [ -z "$APP_KEY" ] && [ -f /app/.env ]; then
     echo "APP_KEY belum disetel, membuat kunci aplikasi..."
     php artisan key:generate --force || true
 fi
@@ -18,7 +18,7 @@ if [ -n "$DB_HOST" ]; then
     php artisan db:seed --force || true
 fi
 
-# Cache config & route untuk performa
+# Bersihkan cache config & route agar membaca environment runtime
 php artisan config:clear || true
 php artisan route:clear || true
 

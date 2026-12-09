@@ -1,5 +1,20 @@
+# Version control & environment secrets
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+# Dependencies & build output
 node_modules/
 dist/
-.git
-.env.local
-npm-debug.log
+dist-ssr/
+npm-debug.log*
+
+# Test files & documentation
+tests/
+**/*.test.*
+**/*.spec.*
+README.md
+.vscode/
+.DS_Store

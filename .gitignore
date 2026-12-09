@@ -1,5 +1,26 @@
+# Environment & Secrets
 .env
-.env.backup
-.env.production
-.DS_Store
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+*.pem
+*.key
+*.p12
+*.crt
+
+# Local databases & API collections
+*.sqlite
+*.sqlite3
+*.db
+backend/bruno/
+
+# Logs, OS & Test Cache
 *.log
+.DS_Store
+Thumbs.db
+.phpunit.result.cache

@@ -1,11 +1,30 @@
+# Version control & environment secrets
 .git
+.gitignore
+.gitattributes
 .env
-.env.backup
-.env.production
-.phpunit.result.cache
+.env.*
+!.env.example
+
+# Dependencies & build caches
 vendor/
 node_modules/
 npm-debug.log
+
+# Test files & local tooling
+tests/
+phpunit.xml
+.phpunit.result.cache
+.phpunit.cache/
+bruno/
+postman_collection.json
+database/*.sqlite*
+AGENTS.md
+CLAUDE.md
+README.md
+.editorconfig
+
+# Runtime logs & framework caches
 storage/logs/*.log
 storage/framework/cache/data/*
 storage/framework/sessions/*

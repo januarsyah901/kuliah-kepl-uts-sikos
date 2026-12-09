@@ -1,0 +1,59 @@
+name: Trivy Security Scan
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy-scan:
+    name: Vulnerability, Misconfiguration & Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Scan Filesystem (Dependencies, Dockerfiles, Compose, Secrets)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,misconfig,secret'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          skip-dirs: 'backend/vendor,frontend/node_modules'
+          format: 'table'
+          exit-code: '1'
+
+      - name: Build Backend Image
+        run: docker build -t sikos-backend:scan ./backend
+
+      - name: Scan Backend Docker Image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'sikos-backend:scan'
+          scan-type: 'image'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          format: 'table'
+          exit-code: '1'
+
+      - name: Build Frontend Image
+        run: docker build -t sikos-frontend:scan ./frontend
+
+      - name: Scan Frontend Docker Image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'sikos-frontend:scan'
+          scan-type: 'image'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          format: 'table'
+          exit-code: '1'

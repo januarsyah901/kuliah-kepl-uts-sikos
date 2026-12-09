@@ -1,5 +1,5 @@
 services:
-  # Service 1: Basis Data MySQL
+  # Service 1: Basis Data MySQL (Internal Only)
   db:
     image: mysql:8.4.4
     container_name: sikos-db
@@ -7,14 +7,14 @@ services:
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-sikos}
       MYSQL_USER: ${DB_USERNAME:-sikos_user}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-sikos_password}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_password}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD wajib diisi di .env}
     volumes:
       - sikos-db-data:/var/lib/mysql
     networks:
       - sikos-network
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-root_password}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,7 +25,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Service 2: Backend Laravel (FrankenPHP)
+  # Service 2: Backend Laravel FrankenPHP (Internal Only, diakses via Nginx & Prometheus)
   backend:
     build:
       context: ./backend
@@ -38,20 +38,18 @@ services:
     environment:
       APP_NAME: ${APP_NAME:-SiKos}
       APP_ENV: ${APP_ENV:-production}
-      APP_KEY: ${APP_KEY}
+      APP_KEY: ${APP_KEY:?APP_KEY wajib diisi di .env}
       APP_DEBUG: ${APP_DEBUG:-false}
-      APP_URL: ${APP_URL:-http://localhost:8000}
+      APP_URL: ${APP_URL:-http://localhost:8080}
       LOG_CHANNEL: ${LOG_CHANNEL:-stdout}
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
       DB_DATABASE: ${DB_DATABASE:-sikos}
       DB_USERNAME: ${DB_USERNAME:-sikos_user}
-      DB_PASSWORD: ${DB_PASSWORD:-sikos_password}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env}
     volumes:
       - ./backend/Caddyfile:/etc/caddy/Caddyfile:ro
-    ports:
-      - "8000:8000"
     networks:
       - sikos-network
     healthcheck:
@@ -66,7 +64,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Service 3: Frontend Vue (Nginx Reverse Proxy)
+  # Service 3: Frontend Vue + Nginx Reverse Proxy (Satu-satunya pintu masuk aplikasi)
   frontend:
     build:
       context: ./frontend
@@ -78,7 +76,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:8080"
     networks:
       - sikos-network
     logging:
@@ -87,7 +85,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Service 4: Prometheus Server (Metrics Scraper & Storage)
+  # Service 4: Prometheus Server (Internal Only, diakses oleh Grafana via sikos-network)
   prometheus:
     image: prom/prometheus:v2.54.1
     container_name: sikos-prometheus
@@ -97,13 +95,10 @@ services:
       - '--storage.tsdb.path=/prometheus'
       - '--web.console.libraries=/usr/share/prometheus/console_libraries'
       - '--web.console.templates=/usr/share/prometheus/consoles'
-      - '--web.enable-lifecycle'
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro
       - sikos-prometheus-data:/prometheus
-    ports:
-      - "9090:9090"
     networks:
       - sikos-network
     depends_on:
@@ -116,23 +111,22 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Service 5: Grafana Analytics & Dashboard
+  # Service 5: Grafana Analytics & Dashboard (Bind localhost, autentikasi aktif)
   grafana:
     image: grafana/grafana:11.2.0
     container_name: sikos-grafana
     restart: unless-stopped
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_USER=${GF_SECURITY_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?GF_SECURITY_ADMIN_PASSWORD wajib diisi di .env}
       - GF_USERS_ALLOW_SIGN_UP=false
-      - GF_AUTH_ANONYMOUS_ENABLED=true
-      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_ANONYMOUS_ENABLED=false
     volumes:
       - sikos-grafana-data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./dashboard.json:/var/lib/grafana/dashboards/dashboard.json:ro
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     networks:
       - sikos-network
     depends_on:
@@ -143,7 +137,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Service 6: cAdvisor Container Metrics Collector
+  # Service 6: cAdvisor Container Metrics Collector (Internal Only)
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     container_name: sikos-cadvisor
@@ -158,8 +152,6 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
-    ports:
-      - "8085:8080"
     networks:
       - sikos-network
     logging:
@@ -168,7 +160,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Service 7: Node Exporter Host System Metrics Collector
+  # Service 7: Node Exporter Host System Metrics Collector (Internal Only)
   node-exporter:
     image: prom/node-exporter:v1.8.2
     container_name: sikos-node-exporter
@@ -181,8 +173,6 @@ services:
       - '--path.procfs=/host/proc'
       - '--path.sysfs=/host/sys'
       - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
-    ports:
-      - "9100:9100"
     networks:
       - sikos-network
     logging:
