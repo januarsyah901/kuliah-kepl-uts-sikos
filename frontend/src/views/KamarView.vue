@@ -491,7 +491,7 @@ onMounted(() => {
         </div>
 
         <div class="modal-body">
-          <div v-if="maintenanceError" class="alert-banner error" style="margin-bottom: 1rem;">
+          <div v-if="maintenanceError" class="alert-banner error maintenance-alert">
             {{ maintenanceError }}
           </div>
 
@@ -529,14 +529,14 @@ onMounted(() => {
                 placeholder="Detail kerusakan atau catatan teknisi"
               />
             </div>
-            <div class="modal-footer" style="margin-top: 0.75rem; margin-bottom: 1rem;">
+            <div class="modal-footer maintenance-footer">
               <button type="submit" class="btn-primary" :disabled="isMaintenanceSubmitting">
                 {{ isMaintenanceSubmitting ? 'Menyimpan...' : '+ Buat Tiket Perawatan' }}
               </button>
             </div>
           </form>
 
-          <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 1rem 0;" />
+          <hr class="maintenance-divider" />
 
           <div v-if="isMaintenanceLoading" class="loading-state">Memuat tiket...</div>
           <div v-else-if="maintenances.length === 0" class="empty-state">
@@ -546,7 +546,7 @@ onMounted(() => {
             <div v-for="t in maintenances" :key="t.id" class="ticket-item">
               <div>
                 <strong>{{ t.kode_tiket }}</strong> — {{ t.judul }}
-                <div class="text-muted" style="font-size: 0.8rem;">
+                <div class="text-muted ticket-meta">
                   Prioritas: {{ t.prioritas }} | Status: <strong>{{ t.status }}</strong>
                 </div>
               </div>
@@ -988,5 +988,24 @@ onMounted(() => {
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   background: #f8fafc;
+}
+
+.maintenance-alert {
+  margin-bottom: 1rem;
+}
+
+.maintenance-footer {
+  margin-top: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.maintenance-divider {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: 1rem 0;
+}
+
+.ticket-meta {
+  font-size: 0.8rem;
 }
 </style>

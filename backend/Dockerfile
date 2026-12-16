@@ -10,7 +10,8 @@ RUN apk upgrade --no-cache \
     pcntl \
     opcache \
     bcmath \
-    zip
+    zip \
+    && printf 'expose_php = Off\n' > /usr/local/etc/php/conf.d/security.ini
 
 # Tahap 2: Instalasi dependensi PHP produksi tanpa menyertakan Composer di runtime
 FROM base AS vendor
